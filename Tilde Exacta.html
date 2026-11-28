@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Tilde Exacta">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <title>Tilde Exacta</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- BASE (misma estética que Palabras Mágicas) --- */
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #f0f9ff;
+            background-image: radial-gradient(#bae6fd 1px, transparent 1px);
+            background-size: 20px 20px;
+            touch-action: manipulation;
+            overscroll-behavior: none;
+            height: 100dvh;
+            user-select: none;
+        }
+        @keyframes backgroundMove { 0% { background-position: 0 0; } 100% { background-position: 20px 20px; } }
+        body { animation: backgroundMove 8s linear infinite; }
+
+        /* --- TRANSICIONES --- */
+        .fade-content { transition: opacity 0.2s ease-out, transform 0.2s ease-out; opacity: 1; transform: scale(1); }
+        .fade-out { opacity: 0; transform: scale(0.98); }
+        .pop-in { animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes pop { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        .victory-anim { animation: victoryWave 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        @keyframes victoryWave {
+            0%   { transform: translateY(0) scale(1); }
+            45%  { transform: translateY(-7px) scale(1.06); color: #15803d; background-color: #ecfdf5; border-color: #34d399; box-shadow: 0 8px 18px -6px rgba(16, 185, 129, 0.35); }
+            100% { transform: translateY(0) scale(1); color: #15803d; background-color: #ecfdf5; border-color: #34d399; }
+        }
+        .card-ok {
+            position: relative;
+            overflow: hidden;
+            background-color: #ecfdf5 !important;
+            border-color: #34d399 !important;
+            box-shadow: 0 10px 25px -8px rgba(16, 185, 129, 0.32) !important;
+            transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .card-ok::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.78) 50%, transparent 80%);
+            transform: translateX(-120%);
+            animation: sheenSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: none;
+        }
+        @keyframes sheenSweep {
+            to { transform: translateX(120%); }
+        }
+        .check-badge {
+            position: fixed;
+            pointer-events: none;
+            z-index: 70;
+            width: 34px;
+            height: 34px;
+            border-radius: 9999px;
+            background: #10b981;
+            box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: badgeIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .check-badge path {
+            stroke-dasharray: 24;
+            stroke-dashoffset: 24;
+            animation: drawCheck 0.28s 0.08s ease-out forwards;
+        }
+        @keyframes badgeIn {
+            0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            25%  { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+            75%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -58%) scale(0.95); }
+        }
+        @keyframes drawCheck {
+            to { stroke-dashoffset: 0; }
+        }
+        .shake { animation: shake 0.5s both; }
+        @keyframes shake { 10%, 90% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+
+        /* --- EFECTOS --- */
+        .teleporting { transform: scale(0) rotate(180deg) !important; opacity: 0.5; }
+        .urgent { color: #ef4444 !important; animation: pulse-red 0.5s infinite; }
+        @keyframes pulse-red { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+
+        /* --- UI --- */
+        :root { --letter-scale: 1; }
+        .slot-empty { background-color: #e2e8f0; box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06); }
+        .slot-ok    { background:#dcfce7 !important; border-color:#22c55e !important; color:#15803d !important; }
+        .slot-tilde { background:#ffedd5 !important; border-color:#f97316 !important; color:#c2410c !important; }
+        .slot-bad   { background:#fee2e2 !important; border-color:#ef4444 !important; color:#b91c1c !important; }
+        .slot-reveal{ background:#eff6ff !important; border-color:#3b82f6 !important; color:#1d4ed8 !important; }
+
+        .slot, .letter-tile {
+            width: calc(var(--base-w, 48px) * var(--letter-scale));
+            height: calc(var(--base-h, 52px) * var(--letter-scale));
+            font-size: calc(var(--base-fs, 28px) * var(--letter-scale));
+            line-height: 1;
+        }
+        #judge-word {
+            font-size: calc(38px * var(--letter-scale));
+            line-height: 1.15;
+        }
+
+        .letter-tile {
+            background: white;
+            border-bottom: 4px solid #cbd5e1;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), top 0.4s ease, left 0.4s ease;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            z-index: 10;
+        }
+        .letter-tile:active { transform: scale(0.95) !important; border-bottom: 0px; z-index: 20; }
+        .letter-tile.used { opacity: 0; pointer-events: none; transform: scale(0); }
+
+        body.upper .letter-tile, body.upper .slot, body.upper .word-case { text-transform: uppercase; }
+
+        .playing { animation: pulse 1s infinite; }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+        /* Ecualizador en lugar del emoji */
+        .bar { width: 9px; border-radius: 9999px; background: linear-gradient(#60a5fa, #a78bfa); height: 18px; transition: height .2s; }
+        .playing .bar { animation: eq 0.55s ease-in-out infinite alternate; }
+        .playing .bar:nth-child(2) { animation-delay: .1s } .playing .bar:nth-child(3) { animation-delay: .25s }
+        .playing .bar:nth-child(4) { animation-delay: .15s } .playing .bar:nth-child(5) { animation-delay: .3s }
+        @keyframes eq { 0% { height: 10px; } 100% { height: 56px; } }
+
+        .mode-card { transition: transform 0.2s, border-color 0.2s; }
+        .mode-card:active { transform: scale(0.98); }
+        .mode-card:disabled { opacity: .45; pointer-events: none; }
+
+        .chip { transition: all .15s; }
+        .chip.active { background:#3b82f6; color:white; border-color:#2563eb; box-shadow: 0 3px 0 #1d4ed8; }
+
+        .stress { color:#f97316; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+        .mini-btn:active { transform: scale(0.92); }
+        .scroll-thin::-webkit-scrollbar { width: 6px; } .scroll-thin::-webkit-scrollbar-thumb { background:#bfdbfe; border-radius: 9999px; }
+    </style>
+</head>
+
+<body class="flex flex-col items-center justify-center overflow-hidden fixed inset-0 w-full">
+
+    <!-- ============ INICIO ============ -->
+    <div id="start-screen" class="flex flex-col items-center w-full max-w-md p-4 h-full z-50 bg-[#f0f9ff] overflow-y-auto scroll-thin">
+        <h1 class="text-4xl font-black text-blue-600 drop-shadow-sm mb-5 mt-4 text-center">Tilde<br><span class="text-orange-500">Exacta</span></h1>
+
+        <div class="w-full mb-4">
+            <div class="flex items-baseline justify-between mb-2 px-1">
+                <p class="text-xs font-black text-blue-400 uppercase tracking-widest">Enfoque</p>
+                <span class="text-[11px] font-bold text-gray-400">Mantené apretado para sumar</span>
+            </div>
+            <div id="focus-chips" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="w-full space-y-3">
+            <button onclick="selectMode('basic')" class="mode-card w-full bg-white p-4 rounded-2xl shadow-md border-b-4 border-green-200 flex items-center gap-4 text-left hover:bg-green-50">
+                <div class="text-4xl">🌱</div>
+                <div><h3 class="text-xl font-black text-gray-700">Explorador</h3>
+                <p class="text-sm text-gray-400 leading-tight">Sin tiempo. Solo la letra gemela (a / á).</p></div>
+            </button>
+            <button onclick="selectMode('judge')" class="mode-card w-full bg-white p-4 rounded-2xl shadow-md border-b-4 border-cyan-200 flex items-center gap-4 text-left hover:bg-cyan-50">
+                <div class="text-4xl">⚖️</div>
+                <div><h3 class="text-xl font-black text-gray-700">Correcto / Incorrecto</h3>
+                <p class="text-sm text-gray-400 leading-tight">Ves la palabra completa y decidís si está bien escrita.</p></div>
+            </button>
+            <button id="review-card" onclick="selectMode('review')" class="mode-card w-full bg-white p-4 rounded-2xl shadow-md border-b-4 border-purple-200 flex items-center gap-4 text-left hover:bg-purple-50">
+                <div class="text-4xl">🔁</div>
+                <div><h3 class="text-xl font-black text-gray-700">Repaso</h3>
+                <p id="review-desc" class="text-sm text-gray-400 leading-tight">Tus errores guardados.</p></div>
+            </button>
+        </div>
+
+        <div class="w-full flex gap-2 mt-4">
+            <button onclick="openModal('rules-modal')" class="flex-1 bg-white rounded-xl shadow-sm border-2 border-blue-100 py-2 font-black text-blue-500 hover:bg-blue-50">📖 Reglas</button>
+            <button onclick="openModal('settings-modal')" class="flex-1 bg-white rounded-xl shadow-sm border-2 border-blue-100 py-2 font-black text-blue-500 hover:bg-blue-50">⚙️ Ajustes</button>
+        </div>
+        <p id="bank-info" class="text-xs font-bold text-gray-400 mt-3 mb-4 text-center"></p>
+    </div>
+
+    <!-- ============ NIVEL SUPERADO ============ -->
+    <div id="level-up-screen" class="hidden absolute inset-0 z-40 bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center p-6">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl max-w-sm w-full text-center border-4 border-yellow-400 pop-in">
+            <div class="text-6xl mb-4">🔓</div>
+            <h2 class="text-4xl font-black text-blue-600 mb-2">¡Nivel Superado!</h2>
+            <p id="next-level-desc" class="text-xl text-gray-600 font-bold mb-6">Siguiente...</p>
+            <button onclick="startNextLevel()" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 text-2xl font-bold py-3 px-10 rounded-xl shadow-[0_4px_0_rgb(202,138,4)] active:shadow-none active:translate-y-[4px] w-full transition-all">Continuar</button>
+        </div>
+    </div>
+
+    <!-- ============ JUEGO ============ -->
+    <div id="game-screen" class="hidden flex-col w-full max-w-lg h-full relative">
+        <div class="w-full p-4 pb-0 shrink-0 z-10 flex flex-col items-center">
+            <div class="bg-white p-3 rounded-xl shadow-md border-2 border-blue-50 relative overflow-hidden flex justify-between items-center h-16 w-full transition-all">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gray-100"><div id="level-indicator" class="h-full bg-yellow-400 transition-all duration-500" style="width: 33%"></div></div>
+                <div class="flex items-center gap-2 pl-1">
+                    <button onclick="resetToMenu()" title="Menú" class="mini-btn text-xl">🏠</button>
+                    <span id="streak-display" class="text-sm font-black text-orange-500"></span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button onclick="changeLetterScale(-0.1)" title="Achicar letra" class="mini-btn w-8 h-8 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-black text-sm border border-blue-100">A−</button>
+                    <button onclick="changeLetterScale(0.1)" title="Agrandar letra" class="mini-btn w-8 h-8 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-black text-base border border-blue-100">A+</button>
+                </div>
+                <div class="flex flex-col w-2/5 items-end justify-center pr-1">
+                    <span id="level-label" class="text-xs font-bold text-blue-400 mb-1">Nivel 1</span>
+                    <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden"><div id="progress-bar" class="bg-blue-500 h-3 rounded-full transition-all duration-500" style="width: 0%"></div></div>
+                    <span id="progress-text" class="text-[10px] font-bold text-gray-400 mt-1">1/15</span>
+                </div>
+            </div>
+            <div id="timer-block" class="hidden items-center w-full mt-2 flex-col">
+                <div class="flex items-center justify-center bg-white/80 backdrop-blur rounded-full px-6 py-2 shadow-sm border-2 border-blue-200">
+                    <span class="text-sm font-bold text-gray-500 mr-2">⏱️ TIEMPO:</span>
+                    <span id="timer-text" class="text-3xl font-black text-slate-800 font-mono tabular-nums">15</span>
+                    <span class="text-lg font-bold text-gray-400 ml-1">s</span>
+                </div>
+                <div class="w-full max-w-[240px] mt-2 h-2 bg-gray-200 rounded-full overflow-hidden shadow-inner">
+                    <div id="timer-bar" class="h-full w-full bg-green-500 transition-colors"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="level-content" class="fade-content flex-1 flex flex-col items-center justify-center w-full px-4 gap-3 sm:gap-5 overflow-y-auto">
+            <div class="flex flex-col items-center gap-2 shrink-0">
+                <div class="relative group">
+                    <div class="absolute -inset-1 bg-gradient-to-r from-blue-400 to-purple-400 rounded-full blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
+                    <button onclick="playCurrentWord()" id="audio-btn" class="relative w-36 h-36 sm:w-44 sm:h-44 bg-white rounded-3xl shadow-lg flex flex-col items-center justify-center gap-2 border-4 border-blue-100 active:scale-95 transition-transform cursor-pointer">
+                        <div id="wave" class="flex items-center gap-1.5 h-16">
+                            <span class="bar"></span><span class="bar" style="height:30px"></span><span class="bar" style="height:44px"></span><span class="bar" style="height:30px"></span><span class="bar"></span>
+                        </div>
+                        <span id="card-label" class="text-xs font-black text-blue-400 uppercase tracking-widest">Escuchá</span>
+                    </button>
+                </div>
+                <span id="listens-left" class="hidden text-xs font-black text-purple-500"></span>
+            </div>
+
+            <div class="w-full flex flex-col items-center gap-2 shrink-0">
+                <div id="slots-container" class="flex flex-wrap justify-center gap-1.5 sm:gap-2 min-h-[56px]"></div>
+                <div id="judge-word-box" class="hidden bg-white px-7 py-4 rounded-2xl shadow-md border-2 border-blue-100 text-center">
+                    <span id="judge-word" class="word-case font-black text-gray-700 tracking-wide"></span>
+                </div>
+                <div id="feedback-msg" class="h-6 text-lg sm:text-xl font-bold text-center text-transparent transition-all duration-300">¡Muy Bien!</div>
+            </div>
+
+            <div class="w-full shrink-0 transition-all duration-500" id="letters-wrapper">
+                <div id="letters-container" class="w-full relative"></div>
+            </div>
+
+            <div id="judge-actions" class="hidden w-full grid grid-cols-2 gap-3 shrink-0">
+                <button onclick="answerJudge(true)" class="mini-btn bg-green-500 hover:bg-green-600 text-white text-xl font-black py-4 px-4 rounded-2xl shadow-[0_5px_0_rgb(21,128,61)] active:shadow-none active:translate-y-[5px] transition-all">✅ Correcto</button>
+                <button onclick="answerJudge(false)" class="mini-btn bg-red-500 hover:bg-red-600 text-white text-xl font-black py-4 px-4 rounded-2xl shadow-[0_5px_0_rgb(185,28,28)] active:shadow-none active:translate-y-[5px] transition-all">❌ Incorrecto</button>
+            </div>
+        </div>
+        <div class="h-4 w-full shrink-0"></div>
+    </div>
+
+    <!-- ============ FINAL ============ -->
+    <div id="end-screen" class="hidden flex-col items-center w-full max-w-md p-6 text-center space-y-5 pop-in h-full bg-[#f0f9ff] z-50 fixed inset-0 mx-auto overflow-y-auto scroll-thin">
+        <div class="text-7xl animate-bounce mt-4">🏆</div>
+        <h2 class="text-4xl font-black text-blue-600">¡Ronda Completada!</h2>
+        <div class="bg-white p-5 rounded-2xl shadow-md w-full max-w-xs flex justify-center">
+            <div><p class="text-gray-500 font-bold uppercase text-xs">Aciertos</p><p id="final-ok" class="text-5xl font-black text-green-500">0</p></div>
+        </div>
+        <div id="missed-box" class="hidden w-full bg-white rounded-2xl shadow-md p-4 text-left">
+            <p class="text-xs font-black text-red-400 uppercase tracking-widest mb-2">Para repasar</p>
+            <div id="missed-list" class="space-y-2"></div>
+        </div>
+        <div class="w-full max-w-xs space-y-3 pb-6">
+            <button onclick="replayGame()" class="bg-green-500 hover:bg-green-600 text-white text-2xl font-bold py-4 px-6 rounded-2xl shadow-[0_6px_0_rgb(21,128,61)] active:shadow-none active:translate-y-[6px] transition-all w-full">🔄 Jugar Otra Vez</button>
+            <button id="end-review-btn" onclick="selectMode('review')" class="bg-purple-500 hover:bg-purple-600 text-white text-xl font-bold py-3 px-6 rounded-2xl shadow-[0_6px_0_rgb(126,34,206)] active:shadow-none active:translate-y-[6px] transition-all w-full">🔁 Repasar errores</button>
+            <button onclick="resetToMenu()" class="bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold py-3 px-6 rounded-2xl shadow-[0_6px_0_rgb(37,99,235)] active:shadow-none active:translate-y-[6px] transition-all w-full">🏠 Menú Principal</button>
+        </div>
+    </div>
+
+    <!-- ============ AJUSTES ============ -->
+    <div id="settings-modal" class="hidden absolute inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center p-5" onclick="if(event.target===this)closeModal('settings-modal')">
+        <div class="bg-white p-6 rounded-3xl shadow-2xl max-w-sm w-full border-4 border-blue-200 pop-in">
+            <h2 class="text-2xl font-black text-blue-600 mb-4">⚙️ Ajustes</h2>
+            <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-1">Voz</label>
+            <select id="voice-select" class="w-full border-2 border-blue-100 rounded-xl p-2 font-bold text-gray-700 mb-1"></select>
+            <p id="voice-warn" class="text-xs font-bold text-red-400 mb-3"></p>
+            <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-1">Velocidad: <span id="rate-val"></span></label>
+            <input id="rate-range" type="range" min="0.5" max="1.2" step="0.05" class="w-full mb-4">
+            <label class="block text-xs font-black text-gray-400 uppercase tracking-widest mb-1">Tamaño de letra: <span id="scale-val"></span></label>
+            <input id="scale-range" type="range" min="0.7" max="1.5" step="0.05" class="w-full mb-4">
+            <div class="space-y-2 mb-5">
+                <label class="flex items-center justify-between font-bold text-gray-600"><span>MAYÚSCULAS</span><input id="opt-upper" type="checkbox" class="w-5 h-5"></label>
+                <label class="flex items-center justify-between font-bold text-gray-600"><span>Efectos de sonido</span><input id="opt-sfx" type="checkbox" class="w-5 h-5"></label>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="speak('carácter, fácil, crítica, poesía')" class="flex-1 bg-blue-100 text-blue-600 font-black py-2 rounded-xl">🔊 Probar</button>
+                <button onclick="closeModal('settings-modal')" class="flex-1 bg-blue-500 text-white font-black py-2 rounded-xl shadow-[0_4px_0_rgb(37,99,235)] active:shadow-none active:translate-y-[4px]">Listo</button>
+            </div>
+            <button onclick="clearProgress()" class="w-full text-xs font-bold text-gray-400 mt-4 hover:text-red-400">Borrar progreso y errores guardados</button>
+        </div>
+    </div>
+
+    <!-- ============ REGLAS ============ -->
+    <div id="rules-modal" class="hidden absolute inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeModal('rules-modal')">
+        <div class="bg-white p-5 rounded-3xl shadow-2xl max-w-md w-full border-4 border-orange-200 pop-in max-h-[90dvh] overflow-y-auto scroll-thin text-left">
+            <h2 class="text-2xl font-black text-orange-500 mb-3">📖 Reglas de tildación</h2>
+            <div class="space-y-3 text-gray-600 font-bold text-sm leading-snug">
+                <div class="bg-blue-50 rounded-xl p-3"><p class="text-blue-600 font-black">AGUDAS <span class="text-gray-400 font-bold">(tónica: última)</span></p>
+                    <p>Tilde si terminan en <b>vocal, n o s</b>: narración, escribirá, francés, café.</p>
+                    <p class="text-gray-400">Sin tilde en otras consonantes: autor, verdad, cultural, feliz.</p></div>
+                <div class="bg-orange-50 rounded-xl p-3"><p class="text-orange-600 font-black">GRAVES / LLANAS <span class="text-gray-400 font-bold">(penúltima)</span></p>
+                    <p>Tilde si terminan en <b>consonante que no sea n ni s</b>: fácil, carácter, mártir, lápiz, césped, déficit, álbum, tórax.</p>
+                    <p>También en grupo consonántico: bíceps, cómics, récords.</p>
+                    <p class="text-gray-400">Sin tilde en vocal, n o s: texto, examen, imagen, crisis.</p></div>
+                <div class="bg-green-50 rounded-xl p-3"><p class="text-green-600 font-black">ESDRÚJULAS y SOBRESDRÚJULAS</p>
+                    <p><b>Siempre</b> llevan tilde: crítica, metáfora, hipótesis, dígaselo.</p></div>
+                <div class="bg-purple-50 rounded-xl p-3"><p class="text-purple-600 font-black">HIATOS</p>
+                    <p>Vocal cerrada tónica (<b>i, u</b>) junto a abierta (a, e, o) lleva tilde <b>siempre</b>, aunque la regla general diga lo contrario: poesía, país, búho, reúne, ironía.</p>
+                    <p class="text-gray-400">ui / iu cuentan como diptongo: construido, jesuita, gratuito.</p></div>
+                <div class="bg-gray-50 rounded-xl p-3"><p class="text-gray-700 font-black">MONOSÍLABOS</p>
+                    <p>No llevan tilde (salvo la diacrítica): fue, fui, dio, vio, ti, guion.</p></div>
+                <div class="bg-yellow-50 rounded-xl p-3"><p class="text-yellow-600 font-black">ADVERBIOS EN -MENTE</p>
+                    <p>Conservan la tilde del adjetivo: fácil → fácilmente; literal → literalmente.</p></div>
+                <div class="bg-red-50 rounded-xl p-3"><p class="text-red-500 font-black">PLURALES QUE CAMBIAN</p>
+                    <p>canción → canciones · examen → exámenes · carácter → caracteres · régimen → regímenes · imagen → imágenes.</p></div>
+            </div>
+            <button onclick="closeModal('rules-modal')" class="w-full mt-4 bg-orange-400 text-white font-black py-2 rounded-xl shadow-[0_4px_0_rgb(234,88,12)] active:shadow-none active:translate-y-[4px]">Entendido</button>
+        </div>
+    </div>
+
+    <script id="core">
+/*CORE-START*/
+// =====================================================================
+//  BANCO DE PALABRAS  (agrupado por categoría esperada; el analizador
+//  verifica cada palabra: sílabas, tónica, tipo y regla aplicable)
+// =====================================================================
+const BANK = {
+'aguda-cion': `
+acción adaptación alienación ambientación amplificación anticipación apropiación argumentación articulación asociación
+atribución canción caracterización circulación clasificación codificación colonización composición comunicación concepción
+condición configuración confrontación connotación constitución construcción contemplación contradicción convención creación
+cuestión decodificación deconstrucción definición denotación descripción destrucción determinación dicción disposición
+distinción documentación dominación edición elaboración emancipación emoción enumeración enunciación estructuración evocación
+evolución exaltación exclamación explicación exploración exposición ficción figuración filiación focalización formación
+fragmentación función generación globalización gradación ilustración imaginación imitación información inscripción institución
+intención interpelación interpretación interrogación introducción intuición invención investigación legitimación lección
+liberación locución manifestación mediación meditación modernización motivación mutación narración nación negación noción
+oposición oración organización percepción población posición predicación presuposición producción prohibición proposición
+publicación redención relación renovación repetición representación reproducción resignificación resolución restauración
+revolución sanción secularización significación simulación situación sublimación superposición sustitución tradición traducción
+transformación transición transposición unificación valoración variación versificación vocación yuxtaposición enajenación
+aculturación transculturación hibridación polarización racionalización temporalización espacialización ficcionalización
+autoficción metaficción abstracción adjetivación sustantivación nominalización puntuación entonación acentuación pronunciación
+segmentación subordinación coordinación derivación conjugación declinación aliteración animalización cosificación personificación
+comparación exageración reiteración apelación invocación dedicación consagración canonización recepción corrección redacción
+citación refutación demostración deducción inducción especulación explotación reacción contrarrevolución estratificación
+socialización movilización migración inmigración emigración urbanización industrialización descolonización legislación
+participación deliberación elección votación corrupción administración educación alfabetización instrucción ocupación devoción
+superstición salvación revelación encarnación resurrección contrición inquisición perdición tentación condenación adoración
+veneración peregrinación predestinación sensación rememoración ensoñación alucinación proyección identificación satisfacción
+frustración desesperación resignación condensación carnavalización desautomatización civilización
+expresión impresión comprensión aprehensión extensión tensión dimensión pretensión ascensión suspensión dispersión inversión
+versión conversión subversión perversión diversión aversión transgresión agresión progresión regresión digresión sucesión
+posesión profesión confesión concesión obsesión opresión represión supresión depresión discusión conclusión exclusión inclusión
+ilusión alusión confusión difusión fusión decisión precisión división visión revisión previsión provisión misión emisión omisión
+sumisión transmisión comisión admisión expulsión pulsión convulsión compulsión persuasión evasión invasión ocasión explosión
+erosión cohesión adhesión colisión escisión excursión incursión inmersión propensión pensión pasión compasión mansión
+reflexión conexión flexión inflexión crucifixión complexión
+religión región legión opinión unión reunión comunión excomunión rebelión prisión sesión
+`,
+'aguda-verbo': `
+será habrá estará tendrá podrá sabrá dirá hará vendrá saldrá querrá valdrá pondrá analizará interpretará narrará escribirá
+leerá describirá representará significará construirá destruirá cantará contará recordará olvidará morirá vivirá nacerá sentirá
+pensará creerá comprenderá sostendrá propondrá afirmará negará demostrará refutará concluirá publicará traducirá
+seré habré estaré tendré podré sabré diré haré analizaré leeré escribiré interpretaré pensaré recordaré
+serán habrán dirán harán escribirán leerán analizarán interpretarán representarán
+dirás harás tendrás escribirás leerás pensarás seréis haréis diréis
+narró escribió publicó analizó criticó interpretó describió comprendió leyó afirmó planteó señaló demostró refutó argumentó
+concluyó construyó destruyó influyó inauguró fundó rompió renovó imitó adaptó censuró prohibió exilió editó versificó cantó
+contó recordó olvidó soñó murió nació vivió
+analicé publiqué critiqué expliqué interpreté pensé narré escribí viví sentí comprendí aprendí descubrí
+`,
+'aguda-otras': `
+además jamás quizás detrás atrás después también según común ningún algún través inglés francés alemán holandés japonés
+portugués escocés irlandés danés burgués marqués cortés interés desinterés revés estrés ciempiés autobús anís compás
+sofá café bebé menú champú tabú hindú bambú iglú ombú colibrí rubí maniquí esquí frenesí alhelí jabalí carmesí baladí
+allá acá aquí allí mamá papá quizá ojalá capitán guardián ademán refrán galán afán desdén vaivén edén harén almacén andén
+sartén rehén terraplén jardín latín botín festín jazmín delfín confín clarín violín motín sinfín serafín querubín malandrín
+paladín mandarín folletín boletín corazón razón sinrazón sermón bufón bastón balcón melón león panteón camaleón acordeón
+aguijón blasón ladrón varón perdón tesón malón diván atún betún entremés ciprés envés feligrés adiós puré chalé consomé
+canapé comité corsé dominó rococó acné superyó veintiún veintidós veintitrés dieciséis huracán volcán imán patrón pulmón
+`,
+'grave': `
+fácil difícil útil inútil débil dócil indócil ágil frágil hábil inhábil móvil inmóvil automóvil versátil volátil portátil
+táctil retráctil contráctil dúctil fútil fértil estéril lábil núbil símil fósil dátil grácil mástil imbécil púgil cónsul
+procónsul trébol árbol mármol ángel arcángel cárcel túnel níquel apóstol
+azúcar ámbar néctar cráter carácter mártir cadáver revólver prócer líder póster esfínter suéter éter alcázar dólar nácar
+cóndor fémur lémur cáncer láser estándar máster búnker hámster tráiler acíbar
+tótem módem réquiem álbum memorándum referéndum quórum ultimátum vademécum desiderátum factótum maremágnum
+ídem ibídem ítem tándem
+superávit accésit plácet récord césped huésped áspid
+tórax ántrax fénix ónix clímax látex dúplex córtex bórax sílex
+bíceps tríceps fórceps cómic récords cómics tótems lápiz cáliz alférez
+verosímil inverosímil eréctil bursátil umbrátil vibrátil córner tóner escáner géiser cárter chárter clóset
+exequátur imprimátur súmmum médium
+`,
+'esdr': `
+crítica poética retórica estética ética lógica dialéctica hermenéutica semiótica semántica pragmática gramática fonética
+lingüística histórica teórica metafísica política económica simbólica alegórica metafórica metonímica irónica paródica
+satírica cómica trágica épica lírica dramática novelística cuentística ensayística periodística académica científica técnica
+práctica didáctica pedagógica filosófica teológica mística romántica clásica neoclásica fantástica empírica metódica
+sistemática crítico poético retórico estético ético lógico teórico histórico político simbólico irónico trágico cómico épico
+lírico dramático romántico clásico fantástico satírico paródico alegórico metafórico análogo analógico anacrónico sincrónico
+diacrónico cronológico ideológico mitológico mítico místico hermético enigmático paradójico problemático temático dogmático
+carismático democrático aristocrático burocrático hegemónico canónico anónimo sinónimo antónimo homónimo parónimo seudónimo
+epónimo topónimo acrónimo heterónimo apócrifo hipérbole hipérbaton anáfora epífora metáfora sinécdoque oxímoron antítesis
+paréntesis síntesis hipótesis análisis diéresis prótesis génesis diégesis exégesis anagnórisis éxtasis énfasis apócope
+síncopa aféresis epéntesis prótasis apódosis perífrasis paráfrasis metátesis anástrofe apóstrofe polisíndeton asíndeton
+epíteto símbolo tópico género subgénero sátira fábula parábola apólogo epílogo prólogo diálogo monólogo catálogo capítulo
+párrafo título subtítulo epígrafe sílaba endecasílabo octosílabo heptasílabo hexámetro pentámetro dáctilo yámbico décima
+égloga épodo cántico música métrica rítmica cláusula partícula vocálico consonántico átono tónico léxico semántico
+sintáctico morfológico fonológico lingüístico sociolingüística paradigmático sintagmático índice código polifónico dialógico
+filósofo sofística ontológico epistémico fenómeno escéptico cínico epicúreo platónico aristotélico socrático empírico
+dialéctico mayéutica aporético apodíctico categórico hipotético sintético analítico apriorístico teleológico escatológico
+autónomo heterónomo ídolo ánima ánimo psíquico espíritu súbdito déspota tiránico república público polémica hermenéutico
+académico católico evangélico bíblico profético apocalíptico ascético monástico eclesiástico litúrgico herético cismático
+idólatra bárbaro helénico crónica cenáculo cátedra catedrático bibliográfico página apéndice fascículo códice tipógrafo
+filólogo semiólogo sociólogo antropólogo psicólogo etnógrafo biógrafo historiógrafo geógrafo arqueólogo teólogo músico
+artístico pictórico escénico cinematográfico fotográfico plástico gráfico ópera sinfónico armónico melódico acústico fonético
+ortográfico tipográfico caligráfico paleográfico heráldico genealógico cartográfico demográfico estadístico jurídico
+diplomático monárquico oligárquico anárquico despótico periférico metrópoli metrópolis babélico utópico distópico mesiánico
+intérprete biopolítica panóptico clínica médico anómico étnico diáspora éxodo víctima náusea extradiegético intradiegético
+homodiegético heterodiegético autodiegético metadiegético fática metalingüística metalingüístico síntoma fálico edípico
+histérico neurótico psicótico sádico melancólico onírico mágico gótico melodramático tragicómico esperpéntico aforístico
+máxima pícaro neoplatónico escolástica cábala cabalístico gnóstico agnóstico ecocrítica océano héroe aéreo etéreo lácteo
+óseo níveo sanguíneo momentáneo contemporáneo espontáneo simultáneo instantáneo subterráneo mediterráneo heterogéneo
+homogéneo erróneo idóneo coetáneo marmóreo arbóreo corpóreo incorpóreo férreo áureo purpúreo línea área esdrújula
+sobresdrújula diacrítica número último único práctico rápido pájaro lámpara máquina cámara círculo triángulo ángulo
+músculo espectáculo obstáculo oráculo artículo película molécula cápsula brújula fórmula célula médula estímulo túmulo
+túnica química física matemática aritmética álgebra átomo cálculo método década época kilómetro polígono relámpago
+murciélago lágrima víspera víbora águila ánfora ámbito hábito límite mérito crédito depósito propósito íntimo legítimo
+ilegítimo marítimo óptimo pésimo máximo mínimo próximo prójimo ínfimo ínclito insólito inédito explícito implícito ilícito
+lícito tácito recóndito decrépito intrépido impávido ávido lánguido lúcido lúgubre fúnebre célebre cálido pálido sólido
+líquido tímido húmedo válido árido cándido espléndido sórdido mórbido tórrido gélido nítido lívido ácido plácido rígido
+cáustico exótico erótico caótico patético frenético esotérico quimérico homérico idílico bucólico lúdico
+ínterin hipálage retruécano écfrasis jácara vernáculo casuística jesuítico décimo undécimo duodécimo vigésimo milésimo
+atlántico pacífico súbito miércoles sábado régimen espécimen currículum déficit hábitat hándicap
+imágenes orígenes márgenes exámenes volúmenes resúmenes crímenes cánones vírgenes jóvenes órdenes dictámenes certámenes
+gérmenes regímenes especímenes árboles fáciles útiles débiles mártires líderes cadáveres próceres lápices
+escribiéramos leyéramos dijéramos fuéramos pudiéramos hubiéramos tuviéramos supiéramos quisiéramos analizáramos
+interpretáramos pensáramos cantábamos pensábamos estábamos éramos íbamos analizábamos
+dígame analícelo explícalo léelo dámelo decírselo dárselo interprétalo analizándolo escribiéndolo leyéndolo diciéndole
+pensándolo mirándose dígaselo explíquemelo devuélveselo cuéntamelo recuérdaselo entrégaselo quítatelo
+`,
+'hiato': `
+poesía ironía teoría ideología filosofía sociología antropología psicología etnografía biografía autobiografía
+historiografía bibliografía geografía ortografía caligrafía tipografía filología mitología ontología epistemología
+fenomenología teología metodología tipología genealogía arqueología cosmología tecnología axiología analogía antología
+alegoría melancolía armonía sinfonía polifonía cacofonía autonomía heteronomía economía astronomía taxonomía dicotomía
+anatomía burguesía cortesía herejía profecía fantasía energía elegía simpatía apatía empatía antipatía hegemonía oligarquía
+monarquía anarquía utopía distopía ucronía heterotopía aporía monografía greguería isotopía anacronía ciudadanía plusvalía
+mercancía prosopografía topografía cronografía semiología geometría simetría asimetría sabiduría categoría mayoría minoría
+dinastía soberanía tiranía villanía brujería hechicería juglaría clerecía cofradía romería abadía alegría valentía
+cobardía rebeldía osadía agonía algarabía lejanía hidalguía galantería lotería porfía
+día tía río frío lío envío desafío albedrío señorío extravío vacío hastío estío navío baldío atavío gentío rocío brío
+desvarío poderío caserío sombrío tardío bravío
+continúo actúo evalúo gradúo insinúo sitúo perpetúo acentúo continúa actúa evalúa gradúa sitúa puntúa fluctúa atenúa
+efectúa búho dúo púa grúa ganzúa garúa ataúd baúl laúd transeúnte reúne rehúso rehúsa prohíbo prohíbe reúno aúlla ahínco
+bahía oído leído creído caído traído oír reír sonreír freír egoísta heroína cafeína proteína increíble noúmeno vehículo
+ateísmo deísmo panteísmo teísmo judaísmo hebraísmo arcaísmo prosaísmo laísmo leísmo loísmo egoísmo heroísmo ultraísmo
+dadaísmo epicureísmo averroísmo maniqueísmo país maíz raíz raíces países baúles ataúdes ahí
+sería habría diría haría podría escribiría leería analizaría interpretaría decía tenía escribía leía creía sabía vivía
+escribíamos leíamos leí creí oí confío guío amplío varío sonrío
+`,
+'sin': `
+cultural social moral total actual real ideal final formal natural universal nacional racional estructural textual
+intertextual contextual conceptual espiritual sensual material temporal espacial editorial colonial poscolonial liberal
+central original oral literal general nominal verbal causal casual fatal letal mortal vital animal vegetal fiel papel nivel
+clavel cartel hotel laurel cruel fusil civil sutil febril viril infantil juvenil senil mercantil pueril gentil hostil perfil
+abril marfil atril redil cuartel pastel plantel tonel coronel cincel cascabel rosal mineral metal puñal canal señal umbral
+crisol farol girasol español caracol control alcohol azul medieval manual virtual sexual gradual mutual puntual habitual
+ritual dual eventual emocional irracional institucional constitucional profesional tradicional excepcional convencional
+ficcional funcional intencional internacional marginal criminal doctrinal seminal infernal paternal patriarcal clerical
+musical gramatical teatral coral pastoral electoral doctoral magistral ancestral sepulcral referencial actancial existencial
+decolonial madrigal parcial policial reptil mester calambur
+autor lector narrador escritor traductor editor actor poder saber deber placer dolor amor honor temor horror terror error
+rigor vigor valor calor color sabor olor rumor humor fulgor esplendor candor pudor ardor furor clamor estupor señor mayor
+menor mejor peor anterior posterior interior exterior superior inferior ulterior mujer lugar hogar azar altar collar pilar
+militar popular vulgar singular plural regular particular peculiar familiar similar polar solar lunar estelar secular
+espectador receptor emisor interlocutor compilador glosador comentador payador biopoder hablar leer escribir narrar pensar
+sentir decir morir vivir interpretar analizar criticar construir deconstruir traducir contar cantar mirar soñar recordar
+olvidar creer hacer poseer proveer incluir concluir atribuir contribuir
+verdad realidad identidad sociedad libertad igualdad fraternidad humanidad modernidad posmodernidad comunidad alteridad
+otredad subjetividad objetividad oralidad literariedad textualidad intertextualidad transtextualidad verosimilitud similitud
+actitud aptitud virtud juventud salud multitud latitud longitud inquietud plenitud soledad voluntad ciudad bondad maldad
+piedad crueldad amistad enfermedad necesidad felicidad calidad cantidad totalidad finalidad causalidad casualidad
+temporalidad espacialidad materialidad historicidad sexualidad nacionalidad racionalidad ambigüedad novedad propiedad
+autoridad legitimidad universidad facultad mitad usted pared merced ardid adalid alud subalternidad interseccionalidad
+performatividad figurabilidad responsabilidad
+hibridez vejez niñez madurez rapidez lucidez solidez validez timidez avidez sencillez altivez estupidez honradez desnudez
+aridez palidez rigidez nitidez fluidez lombriz nariz matiz tapiz desliz perdiz cicatriz actriz emperatriz institutriz matriz
+directriz codorniz barniz feliz capaz eficaz audaz sagaz tenaz veraz voraz mordaz locuaz fugaz falaz rapaz perspicaz disfraz
+antifaz arroz veloz feroz atroz precoz avestruz andaluz reloj robot robots carnet boicot complot mamut coñac bistec zigzag
+texto novela poema cuento relato ensayo verso prosa estrofa rima metro ritmo lengua lenguaje habla palabra sentido signo
+discurso sujeto objeto mundo tiempo espacio cuerpo alma mente idea poeta teatro crimen examen imagen origen margen canon
+joven orden virgen volumen resumen abdomen dolmen germen certamen dictamen polen gravamen canciones naciones
+representaciones ficciones pasiones razones corazones autores lectores verdades papeles caracteres tesis crisis dosis
+catarsis sinopsis elipsis apocalipsis analepsis prolepsis metalepsis semiosis cosmos caos virus corpus campus lapsus atlas
+acento tilde aguda grave llana hiato diptongo triptongo escritura lectura literatura cultura historia memoria libido
+intervalo mendigo perito erudito gratuito fortuito circuito jesuita construido destruido huida ruina fluido ruido incluido
+concluido intuitivo altruismo diurno ciudadano heroico estoico episteme psique heteroglosia periferia academia bohemia
+democracia aristocracia burocracia barbarie inglesa francesa alemana burguesa portuguesa japonesa escribiremos leeremos
+analizaremos diremos haremos seremos interpretaremos cantaron escribieron leyeron dijeron hacerlo decirlo leerlo escribirlo
+analizarlo dime dame dale dio vio fue fui ti guion huir narrativa barroco moderno vanguardia etopeya anacoluto zeugma quiasmo
+paratexto hipertexto hipotexto palimpsesto manuscrito pergamino glosario prefacio soneto cuarteto terceto romance villancico
+epigrama himno estribillo cesura hemistiquio encabalgamiento asonante consonante fonema morfema lexema sintagma significante
+significado enunciado gauchesca payada criollismo modernismo realismo naturalismo romanticismo existencialismo
+estructuralismo formalismo marxismo feminismo nihilismo hermetismo gongorismo conceptismo culteranismo petrarquismo
+platonismo estoicismo cartesiano kantiano hegeliano renacimiento humanista ilustrado tragedia comedia drama parodia pastiche
+personaje protagonista antagonista narratario mito rito leyenda epopeya
+`,
+'mente': `
+fácilmente difícilmente últimamente rápidamente críticamente teóricamente históricamente políticamente poéticamente
+irónicamente trágicamente básicamente prácticamente técnicamente simbólicamente únicamente públicamente sintéticamente
+lógicamente dramáticamente éticamente estéticamente económicamente cortésmente comúnmente inútilmente hábilmente débilmente
+ágilmente cómodamente íntimamente legítimamente literalmente brevemente claramente realmente finalmente actualmente
+socialmente culturalmente textualmente totalmente naturalmente simplemente solamente precisamente justamente profundamente
+absolutamente aparentemente evidentemente especialmente generalmente formalmente verbalmente oralmente
+`
+};
+
+// Notas didácticas puntuales (errores frecuentes y plurales que cambian)
+const NOTES = {
+    libido:'Error frecuente: «líbido». Es grave: li·bi·do.', intervalo:'Error frecuente: «intérvalo». Es grave.',
+    mendigo:'Error frecuente: «méndigo».', perito:'Error frecuente: «périto».', erudito:'Error frecuente: «erúdito».',
+    reptil:'Es aguda: rep·til (no «réptil»).', guion:'Desde la Ortografía de 2010 es monosílabo: sin tilde.',
+    ti:'«ti» nunca lleva tilde (no hay otro «ti» del que distinguirlo).', dio:'Monosílabo: «dio» sin tilde.', vio:'Monosílabo: «vio» sin tilde.',
+    fue:'Monosílabo: sin tilde.', fui:'Monosílabo: sin tilde.', huir:'Monosílabo ortográfico (ui = diptongo).',
+    caracteres:'Plural de «carácter»: la tónica se desplaza (ca·rac·te·res).', regímenes:'Plural de «régimen»: la tónica se desplaza.',
+    especímenes:'Plural de «espécimen»: la tónica se desplaza.', examen:'En plural sí: exámenes.', imagen:'En plural sí: imágenes.',
+    origen:'En plural sí: orígenes.', margen:'En plural sí: márgenes.', canon:'En plural sí: cánones.', crimen:'En plural sí: crímenes.',
+    volumen:'En plural sí: volúmenes.', resumen:'En plural sí: resúmenes.', joven:'En plural sí: jóvenes.', orden:'En plural sí: órdenes.',
+    inglesa:'El masculino sí: inglés.', francesa:'El masculino sí: francés.', alemana:'El masculino sí: alemán.',
+    burguesa:'El masculino sí: burgués.', portuguesa:'El masculino sí: portugués.', japonesa:'El masculino sí: japonés.',
+    continúo:'Verbo («yo continúo»); el adjetivo «continuo» no lleva tilde.', heroico:'oi es diptongo: he·roi·co.',
+    estoico:'oi es diptongo: es·toi·co.', robots:'Termina en grupo consonántico (-ts): aguda sin tilde.'
+};
+const PLURAL_OF = { imágenes:'imagen', orígenes:'origen', márgenes:'margen', exámenes:'examen', volúmenes:'volumen',
+    resúmenes:'resumen', crímenes:'crimen', cánones:'canon', vírgenes:'virgen', jóvenes:'joven', órdenes:'orden',
+    dictámenes:'dictamen', certámenes:'certamen', gérmenes:'germen', árboles:'árbol', fáciles:'fácil', útiles:'útil',
+    débiles:'débil', mártires:'mártir', líderes:'líder', cadáveres:'cadáver', próceres:'prócer', lápices:'lápiz',
+    canciones:'canción', naciones:'nación', representaciones:'representación', ficciones:'ficción', pasiones:'pasión',
+    razones:'razón', corazones:'corazón', autores:'autor', lectores:'lector', verdades:'verdad', papeles:'papel',
+    países:'país', raíces:'raíz', baúles:'baúl', ataúdes:'ataúd', cómics:'cómic', récords:'récord', tótems:'tótem' };
+
+// =====================================================================
+//  ANALIZADOR: silabeo, sílaba tónica, tipo acentual y regla
+// =====================================================================
+const VOW = 'aeiouáéíóúü', STRONG = 'aeoáéó', ACCW = 'íú', ACC = 'áéíóú';
+const UNACC = { 'á':'a','é':'e','í':'i','ó':'o','ú':'u' };
+const TOACC = { a:'á', e:'é', i:'í', o:'ó', u:'ú' };
+const INSEP = new Set(['pr','br','tr','dr','cr','gr','fr','kr','pl','bl','cl','gl','fl','kl','tl']);
+const isV = c => !!c && VOW.includes(c);
+
+function brk(a, b) {
+    const sa = STRONG.includes(a), sb = STRONG.includes(b);
+    return (sa && sb) || (ACCW.includes(a) && sb) || (sa && ACCW.includes(b));
+}
+function tokenize(w) {
+    const t = []; let i = 0;
+    while (i < w.length) {
+        const c = w[i], n = w[i+1], n2 = w[i+2];
+        if ((c==='c'&&n==='h') || (c==='l'&&n==='l') || (c==='r'&&n==='r')) { t.push({t:'C', s:c+n, i}); i += 2; continue; }
+        if (c==='q' && n==='u') { t.push({t:'C', s:'qu', i}); i += 2; continue; }
+        if (c==='g' && n==='u' && n2 && 'eiéí'.includes(n2)) { t.push({t:'C', s:'gu', i}); i += 2; continue; }
+        if (c==='y') {
+            if (i === w.length-1 && i > 0 && isV(w[i-1])) t.push({t:'V', s:'i', i, y:true});
+            else t.push({t:'C', s:'y', i});
+            i++; continue;
+        }
+        t.push({t: isV(c) ? 'V' : 'C', s:c, i}); i++;
+    }
+    return t;
+}
+function syllabify(w) {
+    const t = tokenize(w);
+    for (let k = 1; k < t.length-1; k++) if (t[k].s==='h' && t[k-1].t==='V' && t[k+1].t==='V') t[k].hx = true;
+    const nuc = [];
+    t.forEach((tk, k) => {
+        if (tk.t !== 'V') return;
+        if (nuc.length) {
+            const L = nuc[nuc.length-1], btw = t.slice(L.end+1, k);
+            const adj = btw.length === 0 || (btw.length === 1 && btw[0].hx);
+            if (adj && !brk(t[L.end].s, tk.s)) { L.end = k; return; }
+        }
+        nuc.push({start:k, end:k});
+    });
+    if (!nuc.length) return { syl:[w], starts:[0], nuc:[], toks:t };
+    const starts = [0];
+    for (let i = 0; i < nuc.length-1; i++) {
+        const cs = []; for (let k = nuc[i].end+1; k < nuc[i+1].start; k++) cs.push(k);
+        const L = cs.length; let b;
+        if (L === 0) b = nuc[i+1].start;
+        else if (L === 1) b = cs[0];
+        else if (L === 2) b = INSEP.has(t[cs[0]].s + t[cs[1]].s) ? cs[0] : cs[1];
+        else if (L === 3) b = INSEP.has(t[cs[1]].s + t[cs[2]].s) ? cs[1] : cs[2];
+        else b = cs[L-2];
+        starts.push(t[b].i);
+    }
+    const syl = starts.map((s, i) => w.slice(s, i+1 < starts.length ? starts[i+1] : w.length));
+    return { syl, starts, nuc, toks:t };
+}
+function endsVNS(w) {
+    const a = w[w.length-1], b = w[w.length-2];
+    if ('aeiouáéíóú'.includes(a)) return true;
+    if (a === 'n' || a === 's') return isV(b);
+    return false;
+}
+const TYPE_LABEL = { aguda:'Aguda', grave:'Grave (llana)', esdrujula:'Esdrújula', sobresdrujula:'Sobresdrújula', mono:'Monosílabo' };
+
+function analyze(w, isMente) {
+    if (isMente) {
+        const base = w.slice(0, -5), B = analyze(base, false), S = syllabify(w);
+        const A = { w, syl:S.syl, stress:B.stress, type:'mente', baseType:B.type, hasTilde:B.hasTilde, cat:'mente',
+                    vpos:B.vpos, twin:B.twin, ok:B.ok, base };
+        A.rule = B.hasTilde
+            ? `Adverbio en -mente: conserva la tilde del adjetivo «${base}» (${({aguda:'aguda',grave:'grave',esdrujula:'esdrújula',sobresdrujula:'sobresdrújula',mono:'monosílabo'})[B.type]}).`
+            : `Adverbio en -mente: el adjetivo «${base}» no lleva tilde, así que el adverbio tampoco.`;
+        A.note = '';
+        return A;
+    }
+    const S = syllabify(w), n = S.syl.length;
+    let accIdx = -1, accCount = 0;
+    [...w].forEach((c, i) => { if (ACC.includes(c)) { accCount++; if (accIdx < 0) accIdx = i; } });
+    let st;
+    if (accIdx >= 0) { st = 0; S.starts.forEach((s, i) => { if (accIdx >= s) st = i; }); }
+    else st = n === 1 ? 0 : (endsVNS(w) ? n-2 : n-1);
+    const fromEnd = n-1-st;
+    const type = n === 1 ? 'mono' : (['aguda','grave','esdrujula'][fromEnd] || 'sobresdrujula');
+
+    let vpos;
+    if (accIdx >= 0) vpos = accIdx;
+    else if (S.nuc[st]) {
+        const vs = []; for (let k = S.nuc[st].start; k <= S.nuc[st].end; k++) { const tk = S.toks[k]; if (tk.t==='V' && !tk.y) vs.push(tk); }
+        const strong = vs.find(v => STRONG.includes(v.s));
+        vpos = (strong || vs[vs.length-1] || {i:-1}).i;
+    } else vpos = -1;
+
+    const adjStrong = (p, d) => { if (w[p] === 'h') p += d; const c = w[p]; return !!c && STRONG.includes(c); };
+    const hiato = accIdx >= 0 && ACCW.includes(w[accIdx]) && (adjStrong(accIdx-1, -1) || adjStrong(accIdx+1, 1));
+
+    let cat, ok = accCount <= 1;
+    if (accIdx >= 0) {
+        if (hiato) cat = 'hiato';
+        else if (type === 'aguda') { cat = 'aguda'; ok = ok && endsVNS(w); }
+        else if (type === 'grave') { cat = 'grave'; ok = ok && !endsVNS(w); }
+        else if (type === 'mono') { cat = 'mono-t'; ok = false; }
+        else cat = 'esdr';
+    } else cat = 'sin';
+
+    let twin = null;
+    if (accIdx >= 0) twin = UNACC[w[accIdx]];
+    else if (vpos >= 0 && TOACC[w[vpos]]) twin = TOACC[w[vpos]];
+
+    const A = { w, syl:S.syl, stress:st, type, hasTilde: accIdx >= 0, cat, vpos, twin, ok, hiato };
+    A.rule = ruleFor(A, S);
+    A.note = NOTES[w] || (PLURAL_OF[w] ? `Singular: «${PLURAL_OF[w]}».` : '');
+    if (!A.note && cat === 'sin' && S.nuc[st]) {
+        const nucStr = w.slice(S.toks[S.nuc[st].start].i, S.toks[S.nuc[st].end].i + 1);
+        if (/ui|iu/.test(nucStr)) A.note = 'ui / iu se consideran diptongo: no hay hiato que marcar.';
+    }
+    return A;
+}
+function endingLabel(w) {
+    const a = w[w.length-1], b = w[w.length-2];
+    if ('aeiouáéíóú'.includes(a)) return 'vocal';
+    if ((a === 's' || a === 'n') && !isV(b)) return `grupo consonántico (-${b}${a})`;
+    if (a === 's' && !isV(b)) return `grupo consonántico (-${b}${a})`;
+    return `-${a.toUpperCase()}`;
+}
+function ruleFor(A) {
+    const w = A.w, end = endingLabel(w);
+    switch (A.cat) {
+        case 'hiato': return 'Hiato: «í/ú» tónica junto a vocal abierta → lleva tilde siempre, aunque la regla general no la pida.';
+        case 'esdr':  return A.type === 'sobresdrujula' ? 'Sobresdrújula → siempre lleva tilde.' : 'Esdrújula → siempre lleva tilde.';
+        case 'grave': return end.startsWith('grupo')
+            ? `Grave terminada en ${end} → lleva tilde (el grupo cuenta como consonante).`
+            : `Grave terminada en ${end} (no en n, s ni vocal) → lleva tilde. ¡La tilde que más se olvida!`;
+        case 'aguda':
+            if (/[ció]ón$|ión$/.test(w)) return `Aguda terminada en -n → lleva tilde. En plural la pierde: ${w.replace(/ión$/, 'iones')}.`;
+            if (/(rá|ré|rás|rán|réis)$/.test(w)) return `Futuro: aguda terminada en ${end === 'vocal' ? 'vocal' : end} → lleva tilde.`;
+            return `Aguda terminada en ${end === 'vocal' ? 'vocal' : end} → lleva tilde.`;
+        case 'sin':
+            if (A.type === 'mono') return 'Monosílabo → no lleva tilde (salvo la diacrítica).';
+            if (A.type === 'aguda') return `Aguda terminada en ${end} (no en n, s ni vocal) → sin tilde.`;
+            if (A.type === 'grave') return `Grave terminada en ${end === 'vocal' ? 'vocal' : end} → sin tilde.`;
+            return 'Sin tilde.';
+    }
+    return '';
+}
+/*CORE-END*/
+    </script>
+
+    <script>
+        // --- CONFIG ---
+        const WORDS_PER_LEVEL = 15;
+        const CONSONANTS = 'bcdfgjlmnprstvz';
+        const STORE_KEY = 'tildeExacta_v1';
+
+        const FOCUS = {
+            mix:   { label:'⭐ Mixto',            w:{ 'aguda-cion':12, 'aguda-verbo':10, 'aguda-otras':8, grave:26, esdr:15, hiato:10, sin:16, mente:3 } },
+            aguda: { label:'Agudas',             w:{ 'aguda-cion':22, 'aguda-verbo':22, 'aguda-otras':21, sin:35 }, sinFilter:a => a.type === 'aguda' },
+            grave: { label:'Graves',             w:{ grave:60, sin:40 }, sinFilter:a => a.type === 'grave' },
+            esdr:  { label:'Esdrújulas',         w:{ esdr:75, mente:10, sin:15 } },
+            hiato: { label:'Hiatos',             w:{ hiato:80, sin:20 } },
+            sin:   { label:'Trampas sin tilde',  w:{ sin:100 } },
+        };
+
+        // --- CONSTRUCCIÓN DEL BANCO ---
+        const POOL = {}; const ALL = [];
+        (function buildBank() {
+            const seen = new Set();
+            for (const [g, str] of Object.entries(BANK)) {
+                POOL[g] = [];
+                for (const w of str.split(/\s+/).filter(Boolean)) {
+                    if (seen.has(w)) continue; seen.add(w);
+                    const A = analyze(w, g === 'mente'); A.group = g;
+                    POOL[g].push(A); ALL.push(A);
+                }
+            }
+        })();
+        const BY_WORD = new Map(ALL.map(a => [a.w, a]));
+
+        // --- PERSISTENCIA ---
+        function loadStore() {
+            const def = { errors:{}, stats:{ ok:0, total:0, best:0 }, settings:{ voice:'', rate:0.85, scale:1, upper:false, sfx:true } };
+            try {
+                const s = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+                return { errors: s.errors || {}, stats: Object.assign(def.stats, s.stats || {}), settings: Object.assign(def.settings, s.settings || {}) };
+            } catch (e) { return def; }
+        }
+        const store = loadStore();
+        function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
+
+        let state = {
+            mode:'basic', focus:['mix'], level:1, maxLevels:1, levelWords:[], wordIdx:0, cur:null, streak:0,
+            slots:[], tiles:[], attempts:0, plays:0, locked:false, resolved:false, lastFilled:-1,
+            judgeIsCorrect:true, judgeShown:'',
+            interval:null, quantumInterval:null, autoTimer:null, gridPositions:[], freeSpots:[], timeLimit:15,
+            usedWords:new Set(), session:{ ok:0, missed:[] },
+            config:{ quantum:false, timer:false, twins:0, intruders:0, once:false }
+        };
+
+        const $ = id => document.getElementById(id);
+        const ui = {
+            start:$('start-screen'), game:$('game-screen'), levelUp:$('level-up-screen'), end:$('end-screen'),
+            levelContent:$('level-content'), streak:$('streak-display'), lvlLabel:$('level-label'),
+            lvlInd:$('level-indicator'), progress:$('progress-bar'), progText:$('progress-text'), timerBlock:$('timer-block'),
+            timerText:$('timer-text'), timerBar:$('timer-bar'), slots:$('slots-container'), lettersWrapper:$('letters-wrapper'),
+            letters:$('letters-container'), feedback:$('feedback-msg'), audioBtn:$('audio-btn'), cardLabel:$('card-label'),
+            nextDesc:$('next-level-desc'), listens:$('listens-left'),
+            judgeBox:$('judge-word-box'), judgeWord:$('judge-word'), judgeActions:$('judge-actions')
+        };
+
+        function shuffle(arr) { for (let i = arr.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+        const strip = s => s.normalize('NFD').replace(/\u0301/g, '').normalize('NFC');
+
+        // --- INICIO ---
+        function toggleFocusMulti(k) {
+            if (k === 'mix') { state.focus = ['mix']; }
+            else {
+                let list = state.focus.filter(x => x !== 'mix');
+                if (list.includes(k)) list = list.filter(x => x !== k);
+                else list.push(k);
+                state.focus = list.length ? list : ['mix'];
+            }
+            playPopSound();
+            if (navigator.vibrate) navigator.vibrate(25);
+            renderStart();
+        }
+        function renderStart() {
+            const chips = $('focus-chips'); chips.innerHTML = '';
+            const sinAgudas = POOL.sin.filter(a => a.type === 'aguda').length;
+            const sinGraves = POOL.sin.filter(a => a.type === 'grave').length;
+            const counts = {
+                mix: ALL.length,
+                aguda: POOL['aguda-cion'].length + POOL['aguda-verbo'].length + POOL['aguda-otras'].length + sinAgudas,
+                grave: POOL.grave.length + sinGraves,
+                esdr: POOL.esdr.length + POOL.mente.length,
+                hiato: POOL.hiato.length,
+                sin: POOL.sin.length
+            };
+            for (const [k, f] of Object.entries(FOCUS)) {
+                const b = document.createElement('button');
+                const isActive = state.focus.includes(k);
+                b.className = `chip px-3 py-1.5 rounded-full bg-white border-2 border-blue-100 font-black text-sm text-gray-600 shadow-sm ${isActive ? 'active' : ''}`;
+                b.innerHTML = `${f.label} <span class="opacity-60 text-xs">${counts[k]}</span>`;
+                let holdTimer = null, didHold = false;
+                const cancelHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+                b.addEventListener('pointerdown', e => {
+                    if (e.button && e.button !== 0) return;
+                    didHold = false;
+                    holdTimer = setTimeout(() => { didHold = true; holdTimer = null; toggleFocusMulti(k); }, 380);
+                });
+                b.addEventListener('pointerup', cancelHold);
+                b.addEventListener('pointerleave', cancelHold);
+                b.addEventListener('pointercancel', cancelHold);
+                b.addEventListener('contextmenu', e => e.preventDefault());
+                b.onclick = e => {
+                    if (didHold) { didHold = false; return; }
+                    if (e.ctrlKey || e.metaKey || e.shiftKey) { toggleFocusMulti(k); return; }
+                    state.focus = [k]; renderStart();
+                };
+                chips.appendChild(b);
+            }
+            const nErr = Object.keys(store.errors).length;
+            $('review-card').disabled = nErr === 0;
+            $('review-desc').innerText = nErr ? `Tus errores guardados: ${nErr} palabra${nErr > 1 ? 's' : ''}.` : 'Todavía no hay errores guardados.';
+            const acc = store.stats.total ? Math.round(100 * store.stats.ok / store.stats.total) : null;
+            $('bank-info').innerText = `Banco: ${ALL.length.toLocaleString('es-AR')} palabras` + (acc !== null ? ` · Precisión histórica: ${acc}%` : '') + (store.stats.best ? ` · Mejor racha: ${store.stats.best}` : '');
+        }
+
+        // --- MAZOS PONDERADOS ---
+        const bags = {};
+        function drawWord() {
+            const activeList = state.focus.length ? state.focus : ['mix'];
+            for (let tries = 0; tries < 50; tries++) {
+                const focusKey = activeList[Math.floor(Math.random() * activeList.length)];
+                const f = FOCUS[focusKey];
+                const keys = Object.keys(f.w), tot = keys.reduce((s, k) => s + f.w[k], 0);
+                let r = Math.random() * tot, key = keys[0];
+                for (const k of keys) { r -= f.w[k]; if (r <= 0) { key = k; break; } }
+                const bagKey = focusKey + ':' + key;
+                if (!bags[bagKey] || !bags[bagKey].length) {
+                    let src = POOL[key];
+                    if (key === 'sin' && f.sinFilter) src = src.filter(f.sinFilter);
+                    bags[bagKey] = shuffle([...src]);
+                }
+                const A = bags[bagKey].pop();
+                if (A && !state.usedWords.has(A.w)) { state.usedWords.add(A.w); return A; }
+            }
+            return ALL[Math.floor(Math.random() * ALL.length)];
+        }
+
+        function selectMode(mode) {
+            state.mode = mode;
+            state.streak = 0; updateStreak();
+            state.usedWords = new Set();
+            state.session = { ok:0, missed:[] };
+            state.maxLevels = 1;
+            [ui.start, ui.end].forEach(e => e.classList.add('hidden'));
+            ui.end.classList.remove('flex');
+            ui.game.classList.remove('hidden'); ui.game.classList.add('flex');
+            initLevel(1);
+        }
+        function replayGame() { selectMode(state.mode === 'review' && !Object.keys(store.errors).length ? 'basic' : state.mode); }
+
+        function initLevel(lvl) {
+            state.level = lvl; state.wordIdx = 0;
+            configureLevelParams(state.mode, lvl);
+            if (state.mode === 'review') {
+                const errs = Object.entries(store.errors).sort((a, b) => b[1] - a[1]).slice(0, 40).map(x => BY_WORD.get(x[0])).filter(Boolean);
+                state.levelWords = shuffle(errs).slice(0, WORDS_PER_LEVEL);
+                if (!state.levelWords.length) { resetToMenu(); return; }
+            } else {
+                state.levelWords = []; for (let i = 0; i < WORDS_PER_LEVEL; i++) state.levelWords.push(drawWord());
+            }
+            ui.lvlLabel.innerText = state.mode === 'review' ? 'Repaso' : (state.mode === 'judge' ? '¿Bien o mal?' : `Nivel ${lvl}`);
+            ui.lvlInd.style.width = `${(lvl / state.maxLevels) * 100}%`;
+            stopQuantumEffect();
+            ui.timerBlock.style.display = state.config.timer ? 'flex' : 'none';
+            loadWord();
+        }
+
+        function configureLevelParams(mode, lvl) {
+            state.config = { quantum:false, timer:false, twins:0, intruders:0, once:false };
+            if (mode === 'review') state.config.twins = 1;
+        }
+        function startNextLevel() { ui.levelUp.classList.add('hidden'); initLevel(state.level + 1); }
+
+        // --- PALABRA ---
+        function loadWord() {
+            const A = state.levelWords[state.wordIdx];
+            state.cur = A; state.attempts = 0; state.plays = 0;
+            state.locked = false; state.resolved = false; state.lastFilled = -1;
+            clearTimeout(state.autoTimer);
+            ui.levelContent.classList.remove('fade-out');
+            clearInterval(state.interval);
+            ui.timerBar.style.transition = 'none'; ui.timerBar.style.width = '100%'; ui.timerBar.style.backgroundColor = '#22c55e';
+            state.timeLimit = Math.max(12, Math.round(6 + A.w.length * 1.3));
+            ui.timerText.innerText = state.timeLimit; ui.timerText.classList.remove('urgent');
+
+            ui.cardLabel.innerText = 'Escuchá'; ui.cardLabel.className = 'text-xs font-black text-blue-400 uppercase tracking-widest';
+            ui.listens.classList.toggle('hidden', !state.config.once);
+            updateListens();
+
+            const total = state.levelWords.length;
+            ui.progress.style.width = `${(state.wordIdx / total) * 100}%`;
+            ui.progText.innerText = `${state.wordIdx + 1}/${total}`;
+            setFeedback('', 'transparent');
+
+            const isJudge = state.mode === 'judge';
+            ui.slots.classList.toggle('hidden', isJudge);
+            ui.lettersWrapper.classList.toggle('hidden', isJudge);
+            ui.judgeBox.classList.toggle('hidden', !isJudge);
+            ui.judgeActions.classList.toggle('hidden', !isJudge);
+
+            if (isJudge) {
+                const canCorrupt = A.vpos >= 0 && !!A.twin;
+                const showCorrect = !canCorrupt || Math.random() < 0.5;
+                state.judgeIsCorrect = showCorrect;
+                state.judgeShown = showCorrect ? A.w : (A.w.slice(0, A.vpos) + A.twin + A.w.slice(A.vpos + 1));
+                ui.judgeBox.className = 'bg-white px-7 py-4 rounded-2xl shadow-md border-2 border-blue-100 text-center pop-in';
+                ui.judgeWord.className = 'word-case font-black text-gray-700 tracking-wide';
+                ui.judgeWord.textContent = state.judgeShown;
+                setTimeout(() => playCurrentWord(), 350);
+                return;
+            }
+
+            // Fichas: letras de la palabra + gemela obligatoria + gemelas extra + intrusas
+            const w = A.w;
+            state.slots = Array(w.length).fill(null);
+            const tiles = [...w].map((c, i) => ({ id:`t${state.wordIdx}-${i}`, char:c, used:false, isIntruder:false, gridIndex:-1 }));
+            const extra = [];
+            if (A.twin) extra.push(A.twin);
+            if (state.config.twins) {
+                const vowelPos = [...w].map((c, i) => i).filter(i => i !== A.vpos && (TOACC[w[i]] || UNACC[w[i]]));
+                const n = state.config.twins === 'all' ? Math.min(vowelPos.length, 5) : Math.min(vowelPos.length, state.config.twins);
+                shuffle(vowelPos).slice(0, n).forEach(i => extra.push(TOACC[w[i]] || UNACC[w[i]]));
+            }
+            extra.forEach((c, i) => tiles.push({ id:`x${state.wordIdx}-${i}`, char:c, used:false, isIntruder:false, gridIndex:-1 }));
+            if (state.config.intruders) {
+                const pool = [...CONSONANTS].filter(c => !w.includes(c));
+                shuffle(pool).slice(0, state.config.intruders).forEach((c, i) =>
+                    tiles.push({ id:`i${state.wordIdx}-${i}`, char:c, used:false, isIntruder:true, gridIndex:-1 }));
+            }
+            state.tiles = shuffle(tiles);
+
+            if (state.config.quantum) setupQuantumGrid();
+            else {
+                ui.lettersWrapper.className = 'w-full shrink-0 bg-white/90 backdrop-blur-sm p-3 rounded-2xl shadow-lg border border-white/50 transition-all duration-500';
+                ui.lettersWrapper.style.backgroundImage = 'none'; ui.lettersWrapper.style.height = '';
+            }
+            render();
+            setTimeout(() => {
+                playCurrentWord();
+                if (state.config.quantum) startQuantumEffect();
+                if (state.config.timer) startTimer();
+            }, 450);
+        }
+
+        function tileVars(n) {
+            if (n <= 7)  return { w: 52, h: 56, fs: 30 };
+            if (n <= 10) return { w: 46, h: 52, fs: 26 };
+            if (n <= 13) return { w: 38, h: 46, fs: 22 };
+            return { w: 34, h: 42, fs: 19 };
+        }
+        function applyTileVars(el, v) {
+            el.style.setProperty('--base-w', v.w + 'px');
+            el.style.setProperty('--base-h', v.h + 'px');
+            el.style.setProperty('--base-fs', v.fs + 'px');
+        }
+
+        function render() {
+            const A = state.cur, n = A.w.length, sv = tileVars(n);
+            ui.slots.innerHTML = '';
+            state.slots.forEach((s, i) => {
+                const el = document.createElement('div');
+                el.className = `slot rounded-xl flex items-center justify-center font-black border-2 transition-all duration-200 ${s ? 'bg-white border-blue-400 text-blue-600 shadow-sm cursor-pointer' : 'slot-empty border-transparent'} ${s && i === state.lastFilled ? 'pop-in' : ''}`;
+                applyTileVars(el, sv);
+                if (s) {
+                    el.textContent = s.char;
+                    el.onclick = () => { if (state.locked) return; state.slots[i] = null; s.used = false; state.lastFilled = -1; render(); };
+                }
+                ui.slots.appendChild(el);
+            });
+
+            ui.letters.innerHTML = '';
+            const tv = state.config.quantum ? { w: 44, h: 44, fs: 24 } : tileVars(Math.max(n, state.tiles.length > 16 ? 11 : n));
+            if (!state.config.quantum) ui.letters.className = 'flex flex-wrap justify-center content-center gap-2 sm:gap-3 p-1 h-full w-full';
+            else ui.letters.className = 'w-full h-full relative';
+            state.tiles.forEach(l => {
+                const btn = document.createElement('button');
+                btn.id = l.id; btn.textContent = l.char;
+                btn.className = `letter-tile rounded-xl font-black text-gray-700 shadow-md bg-white border-b-4 border-gray-300 flex items-center justify-center ${l.used ? 'used' : ''}`;
+                applyTileVars(btn, tv);
+                if (state.config.quantum) { btn.style.position = 'absolute'; applyPosition(btn, state.gridPositions[l.gridIndex]); }
+                else btn.style.position = 'relative';
+                btn.onclick = () => pickTile(l, btn);
+                ui.letters.appendChild(btn);
+            });
+        }
+
+        function pickTile(l, btn) {
+            if (l.used || state.locked) return;
+            if (l.isIntruder) {
+                playErrorSound(); btn = btn || $(l.id);
+                if (btn) { btn.classList.add('shake'); setTimeout(() => btn.classList.remove('shake'), 500); }
+                return;
+            }
+            const emptyIdx = state.slots.indexOf(null);
+            if (emptyIdx === -1) return;
+            state.slots[emptyIdx] = l; l.used = true; state.lastFilled = emptyIdx;
+            playPopSound(); render();
+            if (!state.slots.includes(null)) checkWord();
+        }
+
+        // --- CUÁNTICO (grilla dinámica según cantidad de fichas) ---
+        function setupQuantumGrid() {
+            const cols = 6, rows = Math.ceil((state.tiles.length + 3) / cols);
+            state.gridPositions = [];
+            for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) state.gridPositions.push({ top: 14 + r * 60, left: (c + 0.5) * (100 / cols) });
+            ui.lettersWrapper.className = 'w-full shrink-0 bg-white/80 backdrop-blur-sm rounded-3xl shadow-inner border-2 border-blue-100 relative overflow-hidden transition-all duration-500';
+            ui.lettersWrapper.style.backgroundImage = 'radial-gradient(#3b82f6 1px, transparent 1px)';
+            ui.lettersWrapper.style.backgroundSize = '20px 20px';
+            ui.lettersWrapper.style.height = `${rows * 60 + 24}px`;
+            const idx = shuffle(state.gridPositions.map((_, i) => i));
+            state.tiles.forEach((l, i) => { l.gridIndex = idx[i]; });
+            state.freeSpots = idx.slice(state.tiles.length);
+        }
+        function startQuantumEffect() {
+            stopQuantumEffect();
+            state.quantumInterval = setInterval(() => {
+                const active = state.tiles.filter(l => !l.used);
+                if (active.length < 2 || !state.freeSpots.length || state.locked) return;
+                const l = active[Math.floor(Math.random() * active.length)];
+                const fi = Math.floor(Math.random() * state.freeSpots.length);
+                const target = state.freeSpots[fi], old = l.gridIndex;
+                l.gridIndex = target; state.freeSpots[fi] = old;
+                const btn = $(l.id);
+                if (btn) { btn.classList.add('teleporting'); setTimeout(() => { applyPosition(btn, state.gridPositions[target]); btn.classList.remove('teleporting'); }, 400); }
+            }, 1800);
+        }
+        function stopQuantumEffect() { clearInterval(state.quantumInterval); }
+        function applyPosition(el, pos) { if (!pos) return; el.style.top = `${pos.top}px`; el.style.left = `calc(${pos.left}% - 22px)`; }
+
+        // --- TIEMPO ---
+        function startTimer() {
+            const T = state.timeLimit;
+            void ui.timerBar.offsetWidth;
+            ui.timerBar.style.transition = `width ${T}s linear, background-color ${T}s linear`;
+            ui.timerBar.style.width = '0%'; ui.timerBar.style.backgroundColor = '#ef4444';
+            let left = T; ui.timerText.innerText = left;
+            state.interval = setInterval(() => {
+                left--; ui.timerText.innerText = left;
+                if (left <= 5) ui.timerText.classList.add('urgent');
+                if (left <= 0) { clearInterval(state.interval); timeOut(); }
+            }, 1000);
+        }
+        function stopTimer() { clearInterval(state.interval); ui.timerBar.style.transition = 'none'; }
+        function timeOut() { if (state.resolved) return; setFeedback('¡Tiempo agotado!', 'red-500'); playTone(200, 'sawtooth', 0.3); reveal(); }
+
+        // --- CORRECCIÓN ---
+        function setFeedback(txt, color) {
+            ui.feedback.innerText = txt || '·';
+            ui.feedback.className = `h-6 text-lg sm:text-xl font-bold text-center transition-all duration-300 text-${color}`;
+        }
+        function checkWord() {
+            const attempt = state.slots.map(x => x.char).join('');
+            if (attempt === state.cur.w) handleSuccess(); else handleError(attempt);
+        }
+        function handleSuccess() {
+            state.locked = true; state.resolved = true;
+            stopQuantumEffect(); stopTimer();
+            const first = state.attempts === 0;
+            Array.from(ui.slots.children).forEach((el, i) => { el.style.animationDelay = `${i * 40}ms`; el.classList.add('victory-anim'); });
+            setFeedback('', 'transparent');
+            playSuccessSound();
+            state.streak++; state.session.ok++;
+            store.stats.total++; if (first) store.stats.ok++;
+            store.stats.best = Math.max(store.stats.best, state.streak);
+            if (first && store.errors[state.cur.w]) { store.errors[state.cur.w]--; if (store.errors[state.cur.w] <= 0) delete store.errors[state.cur.w]; }
+            save();
+            showCheckBadge(ui.slots);
+            updateStreak();
+            state.autoTimer = setTimeout(() => nextWordTransition(), 800);
+        }
+        function handleError(attempt) {
+            state.locked = true; state.attempts++;
+            const w = state.cur.w, tildeOnly = strip(attempt) === strip(w);
+            Array.from(ui.slots.children).forEach((el, i) => {
+                const a = attempt[i], c = w[i];
+                el.classList.add(a === c ? 'slot-ok' : (strip(a) === strip(c) ? 'slot-tilde' : 'slot-bad'));
+            });
+            ui.slots.classList.add('shake');
+            playErrorSound();
+            state.streak = 0; updateStreak();
+            setFeedback(tildeOnly ? '¡Casi! El problema es la tilde.' : 'Revisá las letras.', tildeOnly ? 'orange-500' : 'red-500');
+            setTimeout(() => {
+                ui.slots.classList.remove('shake');
+                if (state.attempts >= 2) { reveal(); return; }
+                state.slots.fill(null); state.tiles.forEach(l => l.used = false);
+                state.locked = false; state.lastFilled = -1; render();
+                setFeedback('Segundo intento', 'blue-400');
+            }, 1200);
+        }
+        function reveal() {
+            state.locked = true; state.resolved = true;
+            stopQuantumEffect(); stopTimer();
+            const A = state.cur, sv = tileVars(A.w.length);
+            store.errors[A.w] = (store.errors[A.w] || 0) + 1;
+            store.stats.total++; save();
+            if (!state.session.missed.includes(A)) state.session.missed.push(A);
+            state.streak = 0; updateStreak();
+            ui.slots.innerHTML = '';
+            [...A.w].forEach((c, i) => {
+                const el = document.createElement('div');
+                el.className = 'slot rounded-xl flex items-center justify-center font-black border-2 slot-reveal pop-in';
+                applyTileVars(el, sv);
+                el.style.animationDelay = `${i * 50}ms`; el.textContent = c;
+                ui.slots.appendChild(el);
+            });
+            setFeedback('Así se escribe:', 'blue-500');
+            state.autoTimer = setTimeout(() => nextWordTransition(), 1500);
+        }
+        function showCheckBadge(anchor) {
+            if (!anchor) return;
+            const r = anchor.getBoundingClientRect();
+            const el = document.createElement('div');
+            el.className = 'check-badge';
+            el.innerHTML = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M4 10.5L8.2 14.5L16 6" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            el.style.left = `${r.right - 6}px`;
+            el.style.top = `${Math.max(64, r.top - 4)}px`;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 800);
+        }
+
+        function answerJudge(userSaysCorrect) {
+            if (state.locked || state.resolved || state.mode !== 'judge') return;
+            state.locked = true; state.resolved = true;
+            const A = state.cur, ok = (userSaysCorrect === state.judgeIsCorrect);
+            store.stats.total++;
+            if (ok) {
+                state.streak++; state.session.ok++;
+                store.stats.ok++;
+                store.stats.best = Math.max(store.stats.best, state.streak);
+                if (store.errors[A.w]) { store.errors[A.w]--; if (store.errors[A.w] <= 0) delete store.errors[A.w]; }
+                save();
+                updateStreak();
+                playSuccessSound();
+                ui.judgeBox.className = 'bg-white px-7 py-4 rounded-2xl shadow-md border-2 text-center card-ok';
+                ui.judgeWord.className = 'word-case font-black text-emerald-700 tracking-wide';
+                if (!state.judgeIsCorrect) ui.judgeWord.textContent = A.w;
+                showCheckBadge(ui.judgeBox);
+                setFeedback('', 'transparent');
+                state.autoTimer = setTimeout(() => nextWordTransition(), state.judgeIsCorrect ? 750 : 1050);
+            } else {
+                store.errors[A.w] = (store.errors[A.w] || 0) + 1;
+                save();
+                if (!state.session.missed.includes(A)) state.session.missed.push(A);
+                state.streak = 0; updateStreak();
+                playErrorSound();
+                ui.judgeBox.className = 'bg-red-50 px-7 py-4 rounded-2xl shadow-md border-2 border-red-400 text-center shake';
+                ui.judgeWord.className = 'word-case font-black text-red-600 tracking-wide';
+                setFeedback(`Incorrecto · Era: ${A.w}`, 'red-500');
+                setTimeout(() => {
+                    ui.judgeWord.textContent = A.w;
+                    ui.judgeBox.className = 'bg-blue-50 px-7 py-4 rounded-2xl shadow-md border-2 border-blue-400 text-center';
+                    ui.judgeWord.className = 'word-case font-black text-blue-700 tracking-wide';
+                }, 450);
+                state.autoTimer = setTimeout(() => nextWordTransition(), 1500);
+            }
+        }
+
+        function nextWordTransition() {
+            if (!state.resolved) return;
+            state.resolved = false;
+            clearTimeout(state.autoTimer);
+            ui.levelContent.classList.add('fade-out');
+            setTimeout(() => {
+                state.wordIdx++;
+                if (state.wordIdx >= state.levelWords.length) {
+                    if (state.level < state.maxLevels) showLevelUp(); else showEndScreen();
+                } else loadWord();
+            }, 200);
+        }
+
+        function showLevelUp() {
+            ui.nextDesc.innerText = '';
+            ui.levelUp.classList.remove('hidden');
+        }
+        function showEndScreen() {
+            stopQuantumEffect(); stopTimer();
+            ui.game.classList.add('hidden'); ui.game.classList.remove('flex');
+            ui.end.classList.remove('hidden'); ui.end.classList.add('flex');
+            $('final-ok').innerText = `${state.session.ok} / ${state.levelWords.length}`;
+            const box = $('missed-box'), list = $('missed-list');
+            list.innerHTML = '';
+            box.classList.toggle('hidden', !state.session.missed.length);
+            state.session.missed.forEach(A => {
+                const d = document.createElement('div');
+                d.className = 'border-b border-gray-100 pb-2';
+                d.innerHTML = `<button class="word-case font-black text-lg text-gray-700 hover:text-blue-600">🔊 ${A.syl.map((s, i) => i === A.stress ? `<span class="stress">${s}</span>` : s).join('·')}</button>
+                               <p class="text-xs font-bold text-gray-500 leading-snug">${A.rule}</p>`;
+                d.querySelector('button').onclick = () => speak(A.w);
+                list.appendChild(d);
+            });
+            $('end-review-btn').classList.toggle('hidden', !Object.keys(store.errors).length);
+        }
+        function resetToMenu() {
+            stopQuantumEffect(); stopTimer(); clearTimeout(state.autoTimer);
+            if (window.speechSynthesis) speechSynthesis.cancel();
+            ui.end.classList.add('hidden'); ui.end.classList.remove('flex');
+            ui.game.classList.add('hidden'); ui.game.classList.remove('flex');
+            ui.levelUp.classList.add('hidden');
+            ui.start.classList.remove('hidden');
+            renderStart();
+        }
+        function updateStreak() {
+            ui.streak.innerText = state.streak >= 2 ? `🔥${state.streak}` : '';
+        }
+
+        function updateListens() {
+            const left = Math.max(0, 2 - state.plays);
+            ui.listens.innerText = `👂 Escuchas restantes: ${left}`;
+            const off = state.config.once && left === 0 && !state.resolved;
+            ui.audioBtn.classList.toggle('opacity-50', off);
+        }
+
+        // --- AUDIO / VOZ ---
+        function playCurrentWord() {
+            if (!state.cur) return;
+            if (state.config.once && !state.resolved) {
+                if (state.plays >= 2) { ui.audioBtn.classList.add('shake'); setTimeout(() => ui.audioBtn.classList.remove('shake'), 500); return; }
+                state.plays++; updateListens();
+            }
+            speak(state.cur.w);
+        }
+        let VOICES = [];
+        function loadVoices() {
+            if (!window.speechSynthesis) return;
+            VOICES = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+            const sel = $('voice-select'); sel.innerHTML = '<option value="">Automática (recomendada)</option>';
+            VOICES.forEach(v => { const o = document.createElement('option'); o.value = v.name; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); });
+            sel.value = store.settings.voice || '';
+            $('voice-warn').innerText = VOICES.length ? '' : 'No se encontraron voces en español en este navegador. Probá con Edge o Chrome.';
+        }
+        function pickVoice() {
+            if (store.settings.voice) { const v = VOICES.find(v => v.name === store.settings.voice); if (v) return v; }
+            for (const p of ['es-ar', 'es-419', 'es-us', 'es-mx', 'es-es']) {
+                const c = VOICES.filter(v => v.lang.replace('_', '-').toLowerCase().startsWith(p));
+                if (c.length) return c.find(v => /natural|online|google/i.test(v.name)) || c[0];
+            }
+            return VOICES[0] || null;
+        }
+        function speak(t, rate) {
+            if (!window.speechSynthesis) return;
+            speechSynthesis.cancel();
+            setTimeout(() => {
+                const u = new SpeechSynthesisUtterance(t);
+                const v = pickVoice();
+                if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-AR';
+                u.rate = rate || store.settings.rate;
+                u.onstart = () => ui.audioBtn.classList.add('playing');
+                u.onend = u.onerror = () => ui.audioBtn.classList.remove('playing');
+                ui.audioBtn.classList.add('playing');
+                setTimeout(() => ui.audioBtn.classList.remove('playing'), 3000);
+                speechSynthesis.speak(u);
+            }, 60);
+        }
+        if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(f, t, d) {
+            if (!store.settings.sfx) return;
+            if (ctx.state === 'suspended') ctx.resume();
+            const o = ctx.createOscillator(); const g = ctx.createGain();
+            o.type = t; o.frequency.value = f;
+            g.gain.setValueAtTime(0.1, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + d);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(); o.stop(ctx.currentTime + d);
+        }
+        function playPopSound() { playTone(600, 'sine', 0.1); }
+        function playSuccessSound() { playTone(400, 'sine', 0.1); setTimeout(() => playTone(600, 'sine', 0.1), 100); setTimeout(() => playTone(800, 'sine', 0.2), 200); }
+        function playErrorSound() { playTone(300, 'sawtooth', 0.2); setTimeout(() => playTone(200, 'sawtooth', 0.3), 150); }
+
+        // --- MODALES / AJUSTES ---
+        function openModal(id) { $(id).classList.remove('hidden'); }
+        function closeModal(id) { $(id).classList.add('hidden'); }
+        function changeLetterScale(delta) {
+            const next = Math.round(Math.min(1.5, Math.max(0.7, (store.settings.scale || 1) + delta)) * 100) / 100;
+            store.settings.scale = next; save(); applySettings();
+        }
+        function applySettings() {
+            const sc = store.settings.scale || 1;
+            document.documentElement.style.setProperty('--letter-scale', sc);
+            document.body.classList.toggle('upper', !!store.settings.upper);
+            $('rate-range').value = store.settings.rate; $('rate-val').innerText = `${store.settings.rate.toFixed(2)}×`;
+            $('scale-range').value = sc; $('scale-val').innerText = `${Math.round(sc * 100)}%`;
+            $('opt-upper').checked = !!store.settings.upper; $('opt-sfx').checked = !!store.settings.sfx;
+        }
+        $('voice-select').onchange = e => { store.settings.voice = e.target.value; save(); };
+        $('rate-range').oninput = e => { store.settings.rate = parseFloat(e.target.value); save(); applySettings(); };
+        $('scale-range').oninput = e => { store.settings.scale = parseFloat(e.target.value); save(); applySettings(); };
+        $('opt-upper').onchange = e => { store.settings.upper = e.target.checked; save(); applySettings(); };
+        $('opt-sfx').onchange = e => { store.settings.sfx = e.target.checked; save(); };
+        function clearProgress() {
+            if (!confirm('¿Borrar estadísticas y errores guardados?')) return;
+            store.errors = {}; store.stats = { ok:0, total:0, best:0 }; save(); renderStart();
+        }
+
+        // --- TECLADO (escritorio) ---
+        document.addEventListener('keydown', e => {
+            if (ui.game.classList.contains('hidden') || !ui.levelUp.classList.contains('hidden')) {
+                if (e.key === 'Enter' && !ui.levelUp.classList.contains('hidden')) startNextLevel();
+                return;
+            }
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (state.resolved) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextWordTransition(); } return; }
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playCurrentWord(); return; }
+            if (state.mode === 'judge') {
+                if (e.key === 'ArrowLeft' || e.key === '1' || e.key.toLowerCase() === 'c') { e.preventDefault(); answerJudge(true); }
+                else if (e.key === 'ArrowRight' || e.key === '2' || e.key.toLowerCase() === 'i') { e.preventDefault(); answerJudge(false); }
+                return;
+            }
+            if (e.key === 'Backspace') {
+                e.preventDefault(); if (state.locked) return;
+                for (let i = state.slots.length - 1; i >= 0; i--) if (state.slots[i]) { state.slots[i].used = false; state.slots[i] = null; break; }
+                state.lastFilled = -1; render(); return;
+            }
+            const k = e.key.toLowerCase();
+            if (k.length !== 1) return;
+            const t = state.tiles.find(l => !l.used && l.char === k);
+            if (t) pickTile(t);
+        });
+
+        applySettings();
+        renderStart();
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
+</body>
+</html>
