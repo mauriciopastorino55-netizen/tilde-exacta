@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tilde-exacta-v1';
+const CACHE_NAME = 'tilde-exacta-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
